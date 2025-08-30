@@ -1,0 +1,126 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String @id @default(cuid())
+  name         String
+  email        String @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  accounts     Account[]
+  categories   Category[]
+  transactions Transaction[]
+  budgets      Budget[]
+  rules        Rule[]
+
+  @@map("users")
+}
+
+model Account {
+  id              String @id @default(cuid())
+  userId          String
+  name            String
+  type            String // "cash" | "bank" | "card"
+  currency        String @default("USD")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("accounts")
+}
+
+model Category {
+  id        String @id @default(cuid())
+  userId    String
+  name      String
+  type      String // "expense" | "income"
+  color     String @default("#3b82f6")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgetItems  BudgetItem[]
+  rules        Rule[]
+
+  @@map("categories")
+}
+
+model Transaction {
+  id          String @id @default(cuid())
+  userId      String
+  accountId   String
+  amount      Float // signed: positive for income, negative for expenses
+  occurredAt  DateTime
+  description String
+  merchant    String?
+  notes       String?
+  categoryId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account  Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@map("transactions")
+}
+
+model Budget {
+  id        String @id @default(cuid())
+  userId    String
+  name      String
+  month     String // YYYY-MM format
+  currency  String @default("USD")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  budgetItems BudgetItem[]
+
+  @@unique([userId, month])
+  @@map("budgets")
+}
+
+model BudgetItem {
+  id          String @id @default(cuid())
+  budgetId    String
+  categoryId  String
+  limitAmount Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  budget   Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([budgetId, categoryId])
+  @@map("budget_items")
+}
+
+model Rule {
+  id         String @id @default(cuid())
+  userId     String
+  pattern    String // regex-like pattern
+  categoryId String
+  matchField String // "description" | "merchant"
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@map("rules")
+}
